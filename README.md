@@ -79,7 +79,7 @@ The overall concepts for this project were not that difficult, but I am still in
 
 
 ### Ahmed Salman
-
+Deciding over how to design the project to make it easy for the user to read, import, and use was an important step in this project. We had the option to write everything in one class as we did for the previous project, or separate the core of the HMM and the functions that use it. We decided that keeping the HMM model itself and the functions that need the model separate would make it easier to read and build upon the model. The HMM model is made up of the initial, transition, and emission probabilities plus the matrices and the validation for them. You might see that the Viterbi Algorithm is still in the class, even though we separated the rest of the algorithm, and separating it from the class would be the next goal. I would love to hear what other people think the class should contain compared to what should be left as functions outside. Do you keep everything in? Why? This is still a point of conversation for us and I would like to know what you think.
 
 # Citations
 
