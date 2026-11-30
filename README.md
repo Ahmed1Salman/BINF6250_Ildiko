@@ -1,123 +1,64 @@
 # Introduction
 
+This project extends our Project 08 hidden Markov model code with the Forward, Backward, and Forward-Backward algorithms. Where Viterbi finds the single most probable path, these algorithms consider every possible path. Forward fills a table from left to right and sums its last column to get the probability of the whole sequence, P(x). Backward fills a table from right to left and recovers the same P(x). Forward-Backward combines the two tables to give the posterior probability of each state at each position, following Rabiner (1989) and Chapter 3 of Durbin et al. (1998).
+
+The Project 08 HMM class now lives in classHMM.py, which is imported into project09.ipynb, so both files must be downloaded together. The new algorithms are written as functions that take the model as input, which keeps the model separate from the algorithms that use it.
+
+To prevent underflow, all calculations are done in log space, and sums use NumPy's `np.logaddexp.reduce()`. Forward and Backward results are compared with a relative tolerance of 10⁻⁹ on the log scale, because rounding error grows with sequence length and a fixed tolerance would eventually reject correct results.
+
+All required functionality was completed. The notebook tests the functions on hand-calculated examples, the example from the project instructions, the example from the Module 09 lecture, a three-state model, zero probabilities, invalid inputs, and a 6,000-symbol sequence. It also includes an example where posterior decoding gives a different path than Viterbi.
 
 # Pseudocode
-"""
-#from typing import Dict, Tuple  (type labels used in the method signatures)
-#import numpy as np  (needed for np.full(), np.logaddexp.reduce(), np.exp(), np.isclose(), np.allclose())
-#from hmm_model import HMM  (the Project 08 class, from hmm_model.py in the same folder)
 
+```
+# classHMM.py: the Project 08 HMM class, unchanged (model, validate(), check_observations(), log tables, viterbi_algorithm())
+# project09.ipynb imports it and adds three functions that take the model as input
 
-class HMM09(HMM):
-    """Hidden Markov model with the Forward, Backward, and Forward-Backward algorithms.
+from classHMM import HMM
+TOLERANCE = 1e-9    # relative tolerance on log P(x); absolute check on posterior column sums
 
-    Builds on the Project 08 HMM class in hmm_model.py, so it keeps __init__(),
-    validate(), check_observations(), the log tables, and viterbi_algorithm().
+forward(hmm, observations):
+  hmm.check_observations(observations)
+  forward_matrix = grid of -inf, rows = hmm.states, columns = positions
 
-    Attributes:
-        tolerance (float): tolerance for the correctness checks in forward_backward()
-    """
+  # first column, same as Viterbi
+  for state in hmm.states:
+    forward_matrix[state, 0] = log_init[state] + log_emit[state][observations[0]]
 
-    #tolerance = 1e-9  (one tolerance used by every check; written here so Project 08's __init__() stays unchanged)
+  # left to right: ADD every way in (Viterbi took the max)
+  for column in 1 .. last:
+    for current_state in hmm.states:
+      incoming = [forward_matrix[previous, column-1] + log_trans[previous][current_state] for every previous state]
+      forward_matrix[current_state, column] = np.logaddexp.reduce(incoming) + log_emit[current_state][observations[column]]
 
+  log_prob = np.logaddexp.reduce(last column of forward_matrix)
+  return forward_matrix, log_prob
 
-    def new_matrix(self, num_positions: int) -> np.ndarray:
-        """Builds an empty grid for any algorithm: one row per state, one column per position.
+backward(hmm, observations):
+  hmm.check_observations(observations)
+  backward_matrix = grid of -inf; last column = 0    # log(1): nothing left to explain
 
-        Args:
-            num_positions (int): number of columns, one per observation
+  # right to left: emission comes from the NEXT position
+  for column in second-to-last .. 0:
+    for current_state in hmm.states:
+      outgoing = [log_trans[current_state][next] + log_emit[next][observations[column+1]] + backward_matrix[next, column+1] for every next state]
+      backward_matrix[current_state, column] = np.logaddexp.reduce(outgoing)
 
-        Returns:
-            np.ndarray: grid filled with -inf (log of 0), rows in the same order as self.states
-        """
-        #return np.full((len(self.states), num_positions), -np.inf)  (empty log grid; -inf means "not filled in yet")
+  # finish: start x first emission x backward value (the instructions' formula leaves out the first two)
+  log_prob = np.logaddexp.reduce([log_init[s] + log_emit[s][observations[0]] + backward_matrix[s, 0] for every state s])
+  return backward_matrix, log_prob
 
+forward_backward(hmm, observations):
+  forward_matrix, forward_log_prob = forward(hmm, observations)
+  backward_matrix, backward_log_prob = backward(hmm, observations)
+  if not np.isclose(forward_log_prob, backward_log_prob, rtol=TOLERANCE, atol=0): raise ValueError
 
-    def forward(self, observations: str) -> Tuple[np.ndarray, float]:
-        """Fills the forward table left to right and computes log P(x).
+  posterior = np.exp(forward_matrix + backward_matrix - forward_log_prob)    # multiply, divide by P(x)
+  if not np.allclose(posterior.sum(axis=0), 1, rtol=TOLERANCE, atol=0): raise ValueError
 
-        Args:
-            observations (str): observed symbols, i.e. "ATGCAA"
+  return {"posterior", "forward", "backward", "log_prob"}    # everything Baum-Welch will need
+```
 
-        Returns:
-            Tuple[np.ndarray, float]: the forward table (log values) and log P(x)
-        """
-        #self.check_observations(observations)  (from Project 08; stops with an error if the sequence is empty or has an unknown symbol)
-        #num_positions = len(observations)  (how many columns)
-        #forward_matrix = self.new_matrix(num_positions)  (empty grid for the forward values)
-
-        #first_symbol = observations[0]  (the first letter)
-        #FOR state in self.states:  (first column, the same as Viterbi)
-            #forward_matrix[self.state_index[state], 0] = self.log_init[state] + self.log_emit[state][first_symbol]  (log of start x emit)
-
-        #FOR column in range(1, num_positions):  (left to right)
-            #symbol = observations[column]  (this column's letter)
-            #FOR current_state in self.states:
-                #incoming = []  (empty list; will hold every way into this box)
-                #FOR previous_state in self.states:
-                    #incoming.append(forward_matrix[self.state_index[previous_state], column - 1] + self.log_trans[previous_state][current_state])  (one way in: box to the left + log of moving here)
-                #forward_matrix[self.state_index[current_state], column] = np.logaddexp.reduce(incoming) + self.log_emit[current_state][symbol]  (ADD all ways in, then add log emission; Viterbi used max here)
-
-        #log_prob = np.logaddexp.reduce(forward_matrix[:, -1])  (add up the last column = log P(x))
-        #return forward_matrix, log_prob
-
-
-    def backward(self, observations: str) -> Tuple[np.ndarray, float]:
-        """Fills the backward table right to left and computes log P(x).
-
-        Args:
-            observations (str): observed symbols, i.e. "ATGCAA"
-
-        Returns:
-            Tuple[np.ndarray, float]: the backward table (log values) and log P(x)
-        """
-        #self.check_observations(observations)  (from Project 08; stops with an error if the sequence is empty or has an unknown symbol)
-        #num_positions = len(observations)  (how many columns)
-        #backward_matrix = self.new_matrix(num_positions)  (empty grid for the backward values)
-        #backward_matrix[:, -1] = 0  (last column = log of 1; nothing left to explain)
-
-        #FOR column in range(num_positions - 2, -1, -1):  (right to left, from the second-to-last column down to column 0)
-            #next_symbol = observations[column + 1]  (the emission comes from the NEXT position)
-            #FOR current_state in self.states:
-                #outgoing = []  (empty list; will hold every way out of this box)
-                #FOR next_state in self.states:
-                    #outgoing.append(self.log_trans[current_state][next_state] + self.log_emit[next_state][next_symbol] + backward_matrix[self.state_index[next_state], column + 1])  (one way out: move + next emission + backward value to the right)
-                #backward_matrix[self.state_index[current_state], column] = np.logaddexp.reduce(outgoing)  (ADD all ways out)
-
-        #first_symbol = observations[0]  (the first letter)
-        #finish_terms = []  (empty list; one term per state)
-        #FOR state in self.states:
-            #finish_terms.append(self.log_init[state] + self.log_emit[state][first_symbol] + backward_matrix[self.state_index[state], 0])  (start x first emission x backward value; the first emission only appears here)
-        #log_prob = np.logaddexp.reduce(finish_terms)  (log P(x); must match forward)
-        #return backward_matrix, log_prob
-
-
-    def forward_backward(self, observations: str) -> Dict[str, object]:
-        """Combines the forward and backward tables into posterior probabilities.
-
-        Args:
-            observations (str): observed symbols, i.e. "ATGCAA"
-
-        Returns:
-            Dict[str, object]: "posterior" (regular probabilities; each column sums to 1),
-                "forward" and "backward" (log tables), and "log_prob" (log P(x))
-
-        Raises:
-            ValueError: if forward and backward disagree, or a posterior column doesn't sum to 1
-        """
-        #forward_matrix, forward_log_prob = self.forward(observations)  (run forward, keep its table)
-        #backward_matrix, backward_log_prob = self.backward(observations)  (run backward, keep its table)
-
-        #IF not np.isclose(forward_log_prob, backward_log_prob, rtol=self.tolerance, atol=0):  (check 1: both directions must agree)
-            #raise ValueError("forward and backward log P(x) don't match")
-
-        #posterior_matrix = np.exp(forward_matrix + backward_matrix - forward_log_prob)  (multiply the tables and divide by P(x); in logs that's add and subtract; exp turns them back into regular probabilities)
-
-        #IF not np.allclose(posterior_matrix.sum(axis=0), 1, atol=self.tolerance):  (check 2: every column must sum to 1; axis=0 sums down each column)
-            #raise ValueError("a posterior column doesn't sum to 1")
-
-        #return {"posterior": posterior_matrix, "forward": forward_matrix, "backward": backward_matrix, "log_prob": forward_log_prob}  (everything Baum-Welch will need, so nothing gets recomputed)
-"""
 # Results
 
 
@@ -130,6 +71,9 @@ class HMM09(HMM):
 # Personal Reflection
 ### Ildiko Polyak
 
+Reading the primer, the lecture, and Chapter 3 of Durbin et al. before our meeting helped me come in with a clear plan. Seeing that the Forward algorithm is the same as Viterbi except that it adds every way into a box instead of keeping the best one Marcus about posterior decoding helped us decide where the project should end.  The hardest part for me was the tolerance. At first a smaller tolerance seemed better, but seeing that rounding error grows with sequence length showed me why a relative tolerance on the log scale is the right choice. I also learned that a notebook can't simply be imported like a Python file, and Ahmed's choice to write the algorithms as functions separate from the model was a new way of thinking about design for me. I'm curious to see how that choice works for Baum-Welch in the next project.
+
+The overall concepts for this project were not that difficult, but I am still intimidated to start and surprised to find that I am catching on much quicker than I have been during the semester.  I really enjoy working with my group, we have a nice flow of wroking together to conceptualize the project from the start and then learning from each others strengths along the way as the project comes together.
 
 ### Selin Uenal
 
@@ -139,5 +83,12 @@ class HMM09(HMM):
 
 # Citations
 
+Durbin, R., Eddy, S. R., Krogh, A., & Mitchison, G. (1998). Biological sequence analysis: Probabilistic models of proteins and nucleic acids. Cambridge University Press. https://doi.org/10.1017/CBO9780511790492
+
+Harris, C. R., Millman, K. J., van der Walt, S. J., Gommers, R., Virtanen, P., Cournapeau, D., Wieser, E., Taylor, J., Berg, S., Smith, N. J., Kern, R., Picus, M., Hoyer, S., van Kerkwijk, M. H., Brett, M., Haldane, A., del Río, J. F., Wiebe, M., Peterson, P., … Oliphant, T. E. (2020). Array programming with NumPy. Nature, 585(7825), 357–362. https://doi.org/10.1038/s41586-020-2649-2
+
+Rabiner, L. R. (1989). A tutorial on hidden Markov models and selected applications in speech recognition. Proceedings of the IEEE, 77(2), 257–286. https://doi.org/10.1109/5.18626
 
 # Generative AI Appendix
+
+Anthropic Claude AI (Opus 5.5) was used to explain the tolerance concepts for the project as well as NumPy's `np.logaddexp.reduce()` usage.
