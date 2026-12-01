@@ -60,7 +60,93 @@ forward_backward(hmm, observations):
 ```
 
 # Results
+This section will contain our test results, the tests can be found in the notebook itself:
 
+Test 1 (single observation): 
+  ```
+  log P(x): -1.5141  expected: -1.5141
+  Posterior: [0.8182 0.1818]  expected: [0.8182 0.1818]
+  Test 1 passed!
+  ```
+
+Test 2 (Two observations):
+```
+  P(x): 0.0832  expected: 0.0832
+  Posterior:
+   [[0.3462 0.3462]
+   [0.6538 0.6538]]
+  Expected:
+   [[0.3462 0.3462]
+   [0.6538 0.6538]]
+  Test 2 passed!
+```
+
+Test 3 (Provided observation sequence):
+```
+  Forward log-probability: -8.623461496768254  expected: about -8.6235
+  Backward log-probability: -8.623461496768252  expected: same as forward
+  Posterior probabilities:
+   [[0.8639 0.8359 0.5806 0.5806 0.8359 0.8639]
+   [0.1361 0.1641 0.4194 0.4194 0.1641 0.1361]]
+  Expected E row: [0.8639 0.8359 0.5806 0.5806 0.8359 0.8639]
+  Test 3 passed!
+```
+
+Test 4 (Three-state model):
+```
+  Forward log P(x): -2.9188221596405572  Backward log P(x): -2.9188221596405572
+  Posterior:
+   [[0.5943 0.2644 0.3231 0.1523]
+   [0.3106 0.4361 0.463  0.4062]
+   [0.0951 0.2996 0.2139 0.4415]]
+  Column sums: [1. 1. 1. 1.]
+  Test 4 passed!
+```
+
+Test 5 (Viterbi vs. posterior decoding):
+```
+  Viterbi path: ['E', 'E', 'E']
+  Posterior path: ['E', 'I', 'I']
+  Posterior (rows E, I):
+   [[0.7292 0.4625 0.4032]
+   [0.2708 0.5375 0.5968]]
+  Test 5 passed!
+```
+
+Test 6 (Zero probabilities):
+```
+  log P(x): -0.6931471805599453  expected: -0.6931471805599453
+  Posterior:
+   [[1. 0.]
+   [0. 1.]]
+  Test 6 passed!
+```
+
+Test 7 (Invalid observations):
+```
+  forward(''): observation sequence is empty
+  forward('ACN'): symbols not in the alphabet: {'N'}
+  backward(''): observation sequence is empty
+  backward('ACN'): symbols not in the alphabet: {'N'}
+  forward_backward(''): observation sequence is empty
+  forward_backward('ACN'): symbols not in the alphabet: {'N'}
+  Test 7 passed!
+```
+
+Test 8 (Long observation sequence):
+```
+  Sequence length: 6000
+  Forward log-probability: -8487.823689332818
+  Backward log-probability: -8487.823689333723
+  Test 8 passed!
+```
+
+Test 9 (Example from the Module 09 lecture):
+```
+  P(x): 0.01103  lecture: 0.01103
+  Posterior D row: [0.28 0.67 0.66 0.9  0.91]  lecture: [0.28 0.67 0.66 0.90 0.91]
+  Test 9 passed!
+```
 
 # Successes
 
@@ -79,7 +165,7 @@ The overall concepts for this project were not that difficult, but I am still in
 
 
 ### Ahmed Salman
-
+Deciding over how to design the project to make it easy for the user to read, import, and use was an important step in this project. We had the option to write everything in one class as we did for the previous project, or separate the core of the HMM and the functions that use it. We decided that keeping the HMM model itself and the functions that need the model separate would make it easier to read and build upon the model. The HMM model is made up of the initial, transition, and emission probabilities plus the matrices and the validation for them. You might see that the Viterbi Algorithm is still in the class, even though we separated the rest of the algorithm, and separating it from the class would be the next goal. I would love to hear what other people think the class should contain compared to what should be left as functions outside. Do you keep everything in? Why? This is still a point of conversation for us and I would like to know what you think.
 
 # Citations
 

@@ -125,19 +125,28 @@ class HMM:
 
 
     def initialize_score_matrix(self, num_states: int, num_positions: int) -> None:
-        """Builds the empty score and traceback grids for one decode.
+        """Builds the empty score grid for one decode.
 
         Args:
             num_states (int): number of rows, one per hidden state
             num_positions (int): number of columns, one per observation
 
         Returns:
-            None: sets score_matrix and traceback_matrix
+            None: sets score_matrix
         """
         self.score_matrix = np.full((num_states, num_positions), -np.inf)  #a grid with num_states rows and num_positions columns, every box set to negative infinity, meaning not filled in yet
 
 
     def initialize_traceback_matrix(self, num_states: int, num_positions: int) -> None:
+        """Builds the empty traceback grid for one decode.
+
+        Args:
+            num_states (int): number of rows, one per hidden state
+            num_positions (int): number of columns, one per observation
+
+        Returns:
+            None: sets traceback_matrix
+        """
         self.traceback_matrix = np.full((num_states, num_positions), -1, dtype=int)  #a grid the same size for whole numbers, every box set to -1, meaning "no previous state"
 
 
