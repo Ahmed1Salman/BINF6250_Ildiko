@@ -149,10 +149,10 @@ Test 9 (Example from the Module 09 lecture):
 ```
 
 # Successes
-
+Our code successfully passes all tests added. Including tests checking for two states or more, long observation sequences, zero probabilities, and even the example from the lecture. I would like to note the "long observation sequence" test which produces different exact values for the forward and backward algorithms at high precision, but the code uses `isclose()` and `allclose()` to check that the results are similar which passes the test. We also correctly produced the same result for both the forward and backward algorithms, which helps show that the code works. We also decided to keep the algorithms separate from the model (except viterbi) which, as far as we understand, could help in the future when developing the Baum-Welch algorithm. Reminder that this code file requires the `classsHMM.py` file in the same directory to work.
 
 # Struggles
-
+Understanding and selecting the tolerance we use for the code was challenging. As we stated in the introduction, we used a tolerance of 10⁻⁹ to check the results of the forward algorithm against the backward algorithm. This is important because as the model and the observation contain more states and positions (and therefore the trellis is larger), the probabilities stored in each cell of the trellis grow smaller and smaller. Errors such as underflow and rounding errors could potentially "lose" information that should be stored in the trellis which changes the results of the forward and backward algorithms, and therefore we decided to use `isclose()` and `allclose()` to help minimize the issue.
 
 # Personal Reflection
 ### Ildiko Polyak
