@@ -19,6 +19,7 @@ class HMM:
         traceback_matrix (np.ndarray): row number of the winning previous state for each box
     """
 
+    #CHANGED: Step 4 now calls build_log_tables()
     def __init__(
         self,
         init_probs: Dict[str, float],
@@ -43,9 +44,9 @@ class HMM:
             {'I': 0, 'G': 1}
         """
         #Step 1. Store the model
-        self.init_probs = init_probs  #the initial probabilities exactly as the user gave them
-        self.trans_probs = trans_probs  #the transition probabilities exactly as the user gave them
-        self.emit_probs = emit_probs  #the emission probabilities exactly as the user gave them
+        self.init_probs = init_probs  #the initial probabilities exactly as given
+        self.trans_probs = trans_probs  #the transition probabilities exactly as given
+        self.emit_probs = emit_probs  #the emission probabilities exactly as given
 
         #Step 2. Get the states and the alphabet from the dictionaries
         self.states = list(self.init_probs.keys())  #the state names from init_probs, kept in that order, i.e. ['I', 'G']
@@ -56,19 +57,14 @@ class HMM:
         #Step 3. Check the model
         self.validate()  #runs all the model checks on the original probabilities; stops with an error if anything is wrong
 
-        #Step 4. Convert every probability to its log
-        #Silences warning about probabilities equal to zero. Calculation is correct regardless.
-        with np.errstate(divide='ignore'):
-            self.log_init = {state:np.log(probability) for state, probability in self.init_probs.items()}  #go through each state and its probability
-
-            self.log_trans = {from_state:{to_state:np.log(probability) for to_state, probability in row.items()} for from_state, row in self.trans_probs.items()}  #go through each state's row of transitions and go through each destination state in the row
-
-            self.log_emit = {state:{symbol:np.log(probability) for symbol, probability in row.items()} for state, row in self.emit_probs.items()}  #go through each state's row of emissions and go through each symbol in the row
+        #Step 4. Convert every probability to its log (CHANGED: was the log code now in build_log_tables())
+        self.build_log_tables()  #fills log_init, log_trans, and log_emit from the probabilities above
 
         self.score_matrix = None  #score_matrix will hold the best-path score for each state at each position, later in initialize_matrix() and viterbi_algorithm()
         self.traceback_matrix = None  #traceback_matrix will hold the row number of the winning previous state for each box, later in initialize_matrix() and viterbi_algorithm()
 
 
+    #UNCHANGED
     def validate(self) -> None:
         """Checks that the model's dictionaries match each other and are real probabilities.
 
@@ -107,6 +103,7 @@ class HMM:
         if bad_emit_total: #the emission probabilities don't add up to 1; isclose allows a tiny rounding difference
             raise ValueError(f"emission row {bad_emit_total[0]} doesn't add up to 1")
 
+    #UNCHANGED
     def check_observations(self, observations: str) -> None:
         """Checks that an observation sequence can be decoded by this model.
 
@@ -124,6 +121,51 @@ class HMM:
             raise ValueError(f"symbols not in the alphabet: {unknown_symbols}")  #stops with an error
 
 
+
+    #NEW: holds the old Step 4 code from __init__(), moved here unchanged
+    def build_log_tables(self) -> None:
+        """Converts the current probabilities into log probabilities.
+
+        Returns:
+            None: sets log_init, log_trans, and log_emit
+        """
+        #Silences warning about probabilities equal to zero. Calculation is correct regardless.
+        with np.errstate(divide='ignore'):
+            self.log_init = {state:np.log(probability) for state, probability in self.init_probs.items()}  #go through each state and its probability
+
+            self.log_trans = {from_state:{to_state:np.log(probability) for to_state, probability in row.items()} for from_state, row in self.trans_probs.items()}  #go through each state's row of transitions and go through each destination state in the row
+
+            self.log_emit = {state:{symbol:np.log(probability) for symbol, probability in row.items()} for state, row in self.emit_probs.items()}  #go through each state's row of emissions and go through each symbol in the row
+
+
+    #NEW: used by baum_welch() after each M-step
+    def update_parameters(
+        self,
+        init_probs: Dict[str, float],
+        trans_probs: Dict[str, Dict[str, float]],
+        emit_probs: Dict[str, Dict[str, float]]
+    ) -> None:
+        """Replaces the model's probabilities with new ones from the M-step.
+
+        Args:
+            init_probs (Dict[str, float]): new chance of starting in each state
+            trans_probs (Dict[str, Dict[str, float]]): new chance of moving from each state to each state
+            emit_probs (Dict[str, Dict[str, float]]): new chance of each state emitting each symbol
+
+        Returns:
+            None: changes the model in place
+
+        Raises:
+            ValueError: if the new probabilities fail any check in validate()
+        """
+        self.init_probs = init_probs  #the new initial probabilities
+        self.trans_probs = trans_probs  #the new transition probabilities
+        self.emit_probs = emit_probs  #the new emission probabilities
+        self.validate()  #checks the new probabilities; stops with an error if anything is wrong
+        self.build_log_tables()  #rebuilds the logs so they match the new probabilities
+
+
+    #UNCHANGED
     def initialize_score_matrix(self, num_states: int, num_positions: int) -> None:
         """Builds the empty score grid for one decode.
 
@@ -137,6 +179,7 @@ class HMM:
         self.score_matrix = np.full((num_states, num_positions), -np.inf)  #a grid with num_states rows and num_positions columns, every box set to negative infinity, meaning not filled in yet
 
 
+    #UNCHANGED
     def initialize_traceback_matrix(self, num_states: int, num_positions: int) -> None:
         """Builds the empty traceback grid for one decode.
 
@@ -150,6 +193,7 @@ class HMM:
         self.traceback_matrix = np.full((num_states, num_positions), -1, dtype=int)  #a grid the same size for whole numbers, every box set to -1, meaning "no previous state"
 
 
+    #UNCHANGED
     def update_matrix(self, row: int, column: int, score: float, previous_row: int) -> None:
         """Writes one box: its score and the row of the previous state that won.
 
@@ -166,6 +210,7 @@ class HMM:
         self.traceback_matrix[row, column] = previous_row  #write the row of the previous state that won in this box
 
 
+    #UNCHANGED
     def traceback(self, best_final_row: int) -> List[str]:
         """Follows the pointers back from the best final state to build the path.
 
@@ -186,6 +231,7 @@ class HMM:
         return path
 
 
+    #UNCHANGED
     def viterbi_algorithm(self, observations: str) -> Tuple[List[str], float]:
         """Finds the single most probable sequence of hidden states.
 
