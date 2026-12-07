@@ -10,7 +10,7 @@ All calculations are done in log space to prevent underflow. Training stops when
 
 
 # Pseudocode
-
+```
 classHMM.py
 __init__()   (CHANGED: steps 1-3 stay the same; step 4 now runs build_log_tables())
 store init_probs, trans_probs, emit_probs
@@ -41,6 +41,7 @@ sample_sequences()       (NEW, for the recovery test; reads the model's init_pro
 match_states()           (NEW, for the recovery test; handles swapped state names)
 
 test cells               (build models with HMM(); run baum_welch(); check results with forward())
+```
 
 ```
 # project10.ipynb
