@@ -6,7 +6,7 @@ The code is split across three files that must be downloaded together. new_class
 
 All calculations are done in log space to prevent underflow. Training stops when the total log-likelihood gains less than 10⁻⁶ in one round, or after 500 rounds, and a warning is printed if training does not converge or if the log-likelihood goes down. A pseudocount of 0.01 is added to every expected count before dividing so that no probability becomes zero.
 
-[STATUS: list which functions and tests were completed, which were attempted, and which were not completed.]
+All required functionality was completed. The notebook checks one Baum-Welch round against the worked example from the Module 10 lecture (the log-likelihood rises from −8.342 to −8.138), trains on the example data from the project instructions (282 rounds, from −37.4574 to −33.8109), and recovers a known two-state model from 100 simulated sequences of length 40 with every learned probability within 0.05 of the truth. It also tests the zero-probability trap, invalid inputs, and five random restarts. Two results are worth noting. First, with a pseudocount the log-likelihood can dip slightly between rounds, which produced warnings in the zero-trap test and in one random restart. Second, one restart (seed 4) reached the 500-round limit without converging. Both are discussed under Struggles.
 
 
 # Pseudocode
