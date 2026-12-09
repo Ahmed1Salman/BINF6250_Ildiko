@@ -237,7 +237,84 @@ def match_states(learned: HMM, true: HMM) -> Dict[str, str]:
 ```
 
 # Results
+This section contains the results from our tests. The tests themselves are in the notebook, this section only showcases the results. Certain tests have large outputs which we only show snippets of.
+Test 1: One full Baum-Welch round on the Module 10 lecture example
+`log-likelihood before: -8.342  expected: -8.342
+log-likelihood after: -8.138  expected: -8.138
+start N: 0.616  expected: 0.616
+N->D: 0.294  expected: 0.294
+D->N: 0.315  expected: 0.315
+N emits H: 0.664  expected: 0.664
+D emits L: 0.507  expected: 0.507
+Test 1 passed!`
 
+Test 2: Expected transitions and expected counts on the Module 10 lecture example
+`shape: (11, 2, 2)  expected: (11, 2, 2)
+pair at positions 3 -> 4:
+ [[0.24 0.17]
+ [0.12 0.47]]
+expected:
+ [[0.24 0.17]
+ [0.12 0.47]]
+start counts: [0.62 0.38]  expected: [0.62 0.38]
+move counts:
+ [[4.06 1.69]
+ [1.66 3.6 ]]
+expected:
+ [[4.06 1.69]
+ [1.66 3.6 ]]
+emission counts (columns H, L):
+ [[4.2  2.12]
+ [2.8  2.88]]
+expected:
+ [[4.2  2.12]
+ [2.8  2.88]]
+log-likelihood: -8.342  expected: -8.342
+Test 2 passed!`
+
+Test 3: REQUIRED training run on the project example data. This test includes a png which you can view as part of the directory.
+`rounds: 226  first: -37.4574  last: -33.8114
+smallest gain: 2.580979700894659e-05
+learned starting: {'H': 0.004, 'L': 0.996}
+learned moving: {'H': {'H': 0.017, 'L': 0.983}, 'L': {'H': 0.574, 'L': 0.426}}
+learned emitting: {'H': {'A': 0.091, 'C': 0.37, 'G': 0.001, 'T': 0.538}, 'L': {'A': 0.46, 'C': 0.145, 'G': 0.394, 'T': 0.001}}`
+
+Test 4: Parameter recovery
+`Initial: 0.8 0.769
+Transition to N: 0.9 0.898
+Transition to D: 0.1 0.102
+Emission of H: 0.9 0.911
+Emission of L: 0.1 0.089
+State D:
+Initial: 0.2 0.231
+Transition to N: 0.2 0.161
+Transition to D: 0.8 0.839
+Emission of H: 0.3 0.322
+Emission of L: 0.7 0.678
+Test 4 passed!`
+
+Test 5: Zero trap
+`round 187: log-likelihood -7.515857
+Without pseudocount: 0.0
+With pseudocount: 0.021659083485712795
+Test 5 passed!`
+
+Test 6: Bad input
+`Correctly rejected []: sequences list is empty, please check input sequences
+Correctly rejected ['']: observation sequence is empty
+Correctly rejected ['HHXL']: symbols not in the alphabet: {'X'}
+Test 6 passed!`
+
+Test 7: Random restarts
+`Random restart results:
+Seed 0: -33.8114
+Seed 1: -35.0376
+Seed 2: -33.8113
+Seed 3: -33.8114
+Seed 4: -35.0355
+Best seed: 2
+Best log-likelihood: -33.81134895746171
+Test 7 passed!`
 
 # Successes
 
@@ -259,7 +336,7 @@ Last week,I was curious to see how keeping the algorithms separate from the mode
 
 
 ### Ahmed Salman
-
+I was slightly worried that our codebase was not built correctly to handle Baum-Welch, but as Ildiko already pointed out, separating the algorithms from the class seriously simplified the process of extracting data from the model. Knowing that the code we built for 2 weeks is able to handle the requirements of Baum-Welch sped up the process of building the algorithm. The professors presentation last Wednesday was also very helpful in understanding the algorithm step by step. I would say I am happy with the results we came to the last 3 weeks and I would love to test this data on a real dataset. I am sure there are hidden issues that I am not aware of that we could learn that way.
 
 # Citations
 
