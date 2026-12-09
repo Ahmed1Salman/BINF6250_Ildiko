@@ -1,13 +1,12 @@
 # Introduction
 
-This project extends our Project 08 and Project 09 hidden Markov model code with the Baum-Welch algorithm, which learns a model's starting, transition, and emission probabilities from unlabeled sequences. In Projects 08 and 09 the probabilities were given to us; here the model estimates them itself. Following Durbin et al. (1998, Chapter 3.3), each round runs the Forward-Backward algorithm on every training sequence to find the expected number of times each state, transition, and emission was used (the E-step), then divides those expected counts by their row totals to get new probabilities (the M-step). This is a special case of the expectation-maximization (EM) algorithm (Dempster et al., 1977), and each round can only raise or keep the likelihood of the data (Baum et al., 1970).
+This project extends our Project 08 and Project 09 hidden Markov model code with the Baum-Welch algorithm, which learns a model's starting, transition, and emission probabilities from unlabeled sequences. In Projects 08 and 09 the probabilities were given to us; here the model estimates them itself. Following Durbin et al. (1998, Chapter 3.3), each round runs the Forward-Backward algorithm on every training sequence to find the expected number of times each state, transition, and emission was used (the E-step), then divides those expected counts by their row totals to get new probabilities (the M-step). Sequences are run through Forward-Backward separately and their expected counts are pooled before a single M-step. This is a special case of the expectation-maximization (EM) algorithm (Dempster et al., 1977), and each round can only raise or keep the likelihood of the data (Baum et al., 1970).
 
 The code is split across three files that must be downloaded together. new_classHMM.py holds the HMM class from Project 08, with two new methods: build_log_tables(), which converts the probabilities to logs, and update_parameters(), which replaces the probabilities after each M-step, checks them with validate(), and rebuilds the logs. forward_backward.py holds the forward(), backward(), and forward_backward() functions from Project 09, moved out of the notebook unchanged so they can be imported. project10.ipynb imports both files and contains the Baum-Welch functions and tests.
 
-All calculations are done in log space to prevent underflow. Training stops when the total log-likelihood gains less than 10⁻⁶ in one round, or after 500 rounds, and a warning is printed if training does not converge or if the log-likelihood goes down. A pseudocount of 0.01 is added to every expected count before dividing so that no probability becomes zero.
+All calculations are done in log space to prevent underflow. A pseudocount of 0.01 is added to every expected count before dividing so that no probability becomes zero. Training stops when the score (the log-likelihood plus a pseudocount term, explained under Struggles) gains less than 10⁻⁶ in one round, or after 500 rounds. A warning is printed if the score goes down or if training does not converge, and the log-likelihood is printed every round so convergence can be followed.
 
-All required functionality was completed. The notebook checks one Baum-Welch round against the worked example from the Module 10 lecture (the log-likelihood rises from −8.342 to −8.138), trains on the example data from the project instructions (282 rounds, from −37.4574 to −33.8109), and recovers a known two-state model from 100 simulated sequences of length 40 with every learned probability within 0.05 of the truth. It also tests the zero-probability trap, invalid inputs, and five random restarts. Two results are worth noting. First, with a pseudocount the log-likelihood can dip slightly between rounds, which produced warnings in the zero-trap test and in one random restart. Second, one restart (seed 4) reached the 500-round limit without converging. Both are discussed under Struggles.
-
+All required functionality was completed. The notebook checks one Baum-Welch round against the worked example from the Module 10 lecture (the log-likelihood rises from −8.342 to −8.138), trains on the example data from the project instructions (226 rounds, from −37.4574 to −33.8114, with a plot of log-likelihood per round), and recovers a known two-state model from 100 simulated sequences of length 40 with every learned probability within 0.05 of the truth. It also tests the zero-probability trap, invalid inputs, and five random restarts; three of the five restarts reached the same best log-likelihood (−33.81) and two stopped at a lower local optimum (−35.04).
 
 # Pseudocode
 ```
@@ -237,16 +236,24 @@ def match_states(learned: HMM, true: HMM) -> Dict[str, str]:
     return that pairing
 ```
 
+# Results
+
 
 # Successes
 
 
 # Struggles
+The biggest struggle was the convergence check. The project instructions say both that EM can never decrease the likelihood and that small decreases are normal noise. We trusted the proof and had our program warn on any decrease larger than 10⁻⁸ instead of ignoring it. Our first version then printed many warnings, but only in runs with a pseudocount. In the zero-trap test the log-likelihood dipped for about twenty rounds before climbing again, and one random restart (seed 4) kept dipping slightly every round and never converged in 500 rounds. Runs without a pseudocount never decreased. The explanation is that the pseudocount changes what the M-step maximizes. Adding a pseudocount r to every expected count before dividing maximizes the log-likelihood plus r times the sum of every log probability in the model, so that combined score, not the raw log-likelihood, is what EM guarantees never decreases. We added a `pseudocount_score()` function and checked the combined score for both the decrease warning and the stopping rule. After that, every test ran with no warnings and every run converged, including seed 4 (425 rounds). The raw log-likelihood is still what we record and plot.
 
+Choosing the stopping rule also took discussion. We stop on the change in the score rather than the change in the parameters, following Durbin et al. (1998), because it is the quantity Baum-Welch is guaranteed to climb, and it is one number for the whole model instead of a separate check on every probability. A tolerance of 10⁻⁶ means the data became only about 1.000001 times more likely in one round, which is practically no improvement, while still sitting well above rounding error, so the loop can actually reach it. The limit of 500 rounds is a fallback so the loop can never run forever; our slowest converging run took 425 rounds. One limitation is that the tolerance is absolute, and the total log-likelihood grows with the amount of data, so on much larger datasets a tolerance per symbol would be fairer.
+
+We chose a pseudocount of 0.01 because the example data is only 27 symbols, and a large pseudocount such as 1 would pull every probability toward an even split. Test 5 shows why some pseudocount is needed. A transition that starts at zero stays at exactly zero forever without one, because a zero probability gives zero expected counts, which divide back to zero. With a pseudocount of 0.01 it moved to about 0.02.
+
+Local optima were the last struggle. Baum-Welch only climbs the nearest hill, so a converged run is not necessarily the best model. Running five random starting guesses on the example data gave two different end points, three reached −33.81 and two stopped at −35.04. Comparing several restarts and keeping the best is the simplest way we found to gain confidence in a result. The parameter-recovery test also needed care, because Baum-Welch does not know what the state names mean, and a learned model can describe the true model with the names swapped. Our `match_states()` function tries every way of pairing learned states with true states and keeps the closest one before comparing probabilities. Finally, the model trained on the three example sequences learned extreme probabilities, such as a 0.996 chance of starting in state L, which is overfitting to very little data. The same code recovered the true model closely from 4,000 simulated symbols.
 
 # Personal Reflection
 ### Ildiko Polyak
-
+Last week,I was curious to see how keeping the algorithms separate from the model would work for Baum-Welch. It shockingly worked better than I expected. The only change the HMM class needed was a way to swap in new probabilities and rebuild the logs, and `forward_backward()` already returned everything the E-step needed. Most of this project was building on code we already trusted, and the hand-checked numbers from the lecture let us confirm each piece before putting them together. What finally made sense for me was that Baum-Welch is the same count-and-divide we would do with labeled data, except every count is replaced by its expected value, so each position splits its one vote between the states instead of giving it all to one. The lecture's comparison to fitting a standard curve also helped me, since that is something I do regularly in the lab, but here no one tells you which wells are the standards.
 
 ### Selin Uenal
 
@@ -271,3 +278,4 @@ Rabiner, L. R. (1989). A tutorial on hidden Markov models and selected applicati
 
 # Generative AI Appendix
 
+Anthropic Claude AI (Opus 5.5) was used to troubleshoot errors in Test Cases.
