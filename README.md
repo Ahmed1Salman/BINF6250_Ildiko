@@ -307,7 +307,7 @@ class ProfileHMM(HMM):
         return trans
         ...
 
-    def profile_forward(self, sequence: str) -> tuple[float, dict]:  #****CORE OF PROJECT*****
+    def profile_forward(self, sequence: str) -> tuple[float, dict]:  
         """Log P(sequence | model), summed over all paths, D states at the same
         position, End included (Durbin p.153). Decisions 8, 9.
 
