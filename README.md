@@ -5,6 +5,7 @@
 
 # Pseudocode
 
+profile_HMM.py Pseudocode
 ```
 # The order of the methods is the order the data flows through them:
 # read_msa() → __init__() → classify_columns() → build_states() → allowed_transitions() → label_paths() → count_paths() → 
@@ -399,6 +400,32 @@ class ProfileHMM(HMM):
         ...
 
 # didn't include a profile_backward() because instructions only require Forward and Viterbi, and Backward is needed for Baum-Welch, which we deferred
+```
+
+project11.ipynb Pseudocode
+```
+import numpy as np  # np.isclose() and np.log() in the tests
+import pandas as pd  # results tables
+from profile_HMM import ProfileHMM, read_msa  # our class, which imports HMM.py
+
+# load the data
+msa1 = read_msa("phmm_train_motif1.fasta")  # training alignment for motif1
+msa2 = read_msa("phmm_train_motif2.fasta")  # training alignment for motif2
+test = read_msa("phmm_test_sequences.fasta")  # 3 positives and 3 negatives, all length 5
+
+# test read_msa()
+# test classify_columns() and L, decision 1
+# test build_states(), decision 3
+# test allowed_transitions(), decision 4
+# test label_paths(), decision 2 and Phase 1
+# test count_paths(), the Phase 1 count tables
+# test estimate_emissions(), decisions 5 and 6
+# test estimate_transitions(), decision 7
+# test the replaced setters, decision 8
+# test profile_viterbi() and profile_forward() on VGH, which uses only match states
+# export the parameters
+# score the test sequences against motif1, decisions 10 and 11
+# sanity check against motif2
 ```
 
 # Results
