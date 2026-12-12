@@ -23,18 +23,21 @@ def read_msa(path: str) -> dict[str, str]:
         >>> read_msa("phmm_train_motif1.fasta")["seq2"]
         'V---N'
     """
-  
-    #records = {}  # will hold name -> aligned sequence
-    #name = None  # the name of the sequence currently being read
-    #for line in open(path):  # go through the file one line at a time
-    #    line = line.strip()  # remove the newline at the end
-    #    if line.startswith(">"):  # a header line starts a new sequence
-    #        name = line[1:]  # drop the > sign to get the name, for example seq2
-    #        records[name] = ""  # start an empty sequence for this name
-    #    elif line:  # any other non-empty line is sequence text
-    #        records[name] += line.upper()  # add it on, in case one sequence spans several lines
-    #return records  # for motif1 this is {"seq1": "VG--H", "seq2": "V---N", ...}
-    ...
+
+    records = {}
+    name = None
+
+    with open(path) as file:
+        for line in file:
+            line = line.strip()
+
+            if line.startswith(">"):
+                name = line[1:]
+                records[name] = ""
+            elif line:
+                records[name] += line.upper()
+
+    return records
 
 class ProfileHMM(HMM):
     """Profile HMM built from a multiple sequence alignment.
@@ -60,76 +63,87 @@ class ProfileHMM(HMM):
         """
 
         # does not call super().__init__() because the parent's setters reject our model, decision 8
-        #self.msa = msa  # the training alignment from read_msa()
-        #self.pseudo_emit = pseudo_emit  # b = 1, decision 5
-        #self.pseudo_trans = pseudo_trans  # alpha = 1, decision 7
-        #self.alphabet = alphabet  # the 20 amino acids, the parent's alphabet setter works fine here
-        #self._precision = 3  # NEW: used by print() through HMM.py's __str__()
-        #self.L = sum(self.classify_columns())  # number of match columns, 3 for motif1
-        #self.hidden_states = self.build_states()  # 12 names for motif1, uses our replaced setter
-        #self.allowed = self.allowed_transitions()  # which arrows each state may use
-        #emit_counts, trans_counts = self.count_paths()  # the Phase 1 count tables
-        #init = {s: 0.0 for s in self.hidden_states}  # CHANGED: every state starts at 0
-        #init["M0"] = 1.0  # CHANGED: every path starts at Begin
-        #self.init_probs = init  # CHANGED: assigned once, so the setter sees a dict that sums to 1
-        #self.emit_probs = self.estimate_emissions(emit_counts)  # decisions 5 and 6
-        #self.trans_probs = self.estimate_transitions(trans_counts)  # decision 7
-        ...
+        self.msa = msa
+        self.pseudo_emit = pseudo_emit
+        self.pseudo_trans = pseudo_trans
+        self.alphabet = alphabet
+        self._precision = 3
+
+        self.L = sum(self.classify_columns())
+        self.hidden_states = self.build_states()
+        self.allowed = self.allowed_transitions()
+
+        emit_counts, trans_counts = self.count_paths()
+
+        init = {s: 0.0 for s in self.hidden_states}
+        init["M0"] = 1.0
+        self.init_probs = init
+
+        self.emit_probs = self.estimate_emissions(emit_counts)
+        self.trans_probs = self.estimate_transitions(trans_counts)
 
     # replaced setters, decision 8
     @property
     def hidden_states(self) -> list[str]:
+        """Return the list of hidden state names."""
         return self._hidden_states
 
     @hidden_states.setter
     def hidden_states(self, states: list[str]) -> None:
-        #if not isinstance(states, list):  # we always pass a list of names
-        #    raise TypeError("hidden_states must be a list of state names")
-        #self._hidden_states = states  # kept as a list, never glued into one string
-        ...
+        """Validate and store hidden states as a list to preserve multi-character state names."""
+        
+        if not isinstance(states, list):  # we always pass a list of names
+            raise TypeError("hidden_states must be a list of state names")
+        self._hidden_states = states  # kept as a list, never glued into one string
 
     @property
     def init_probs(self) -> dict[str, float]:
+        """Return the initial state probabilities."""
         return self._initial
 
     @init_probs.setter
     def init_probs(self, init: dict[str, float]) -> None:
-        #if set(init) != set(self.hidden_states):  # one entry for every state
-        #    raise ValueError("init_probs needs exactly one entry per state")
-        #if not np.isclose(sum(init.values()), 1):  # should be M0 = 1, all others 0
-        #    raise ValueError("init_probs must sum to 1")
-        #self._initial = init
-        ...
+        """Validate and store the initial state probabilities."""
+
+        if set(init) != set(self.hidden_states):  # one entry for every state
+            raise ValueError("init_probs needs exactly one entry per state")
+        if not np.isclose(sum(init.values()), 1):  # should be M0 = 1, all others 0
+            raise ValueError("init_probs must sum to 1")
+        self._initial = init
 
     @property
     def trans_probs(self) -> dict[str, dict[str, float]]:
+        """Return the transition probabilities."""
         return self._transition
 
     @trans_probs.setter
     def trans_probs(self, trans: dict[str, dict[str, float]]) -> None:
-        #for state, row in trans.items():  # check one row at a time
-        #    if any(p > 0 for t, p in row.items() if t not in self.allowed[state]):
-        #        raise ValueError(f"{state} has a forbidden arrow above 0")  # decision 7
-        #    if self.allowed[state] and not np.isclose(sum(row.values()), 1):
-        #        raise ValueError(f"{state} row must sum to 1")  # End has no arrows, so its row of 0s is skipped
-        #self._transition = trans
-        ...
+        """Validate and store transition probabilities while preserving the allowed profile HMM topology."""
+
+        for state, row in trans.items():  # check one row at a time
+            if any(p > 0 for t, p in row.items() if t not in self.allowed[state]):
+                raise ValueError(f"{state} has a forbidden arrow above 0")  # decision 7
+            if self.allowed[state] and not np.isclose(sum(row.values()), 1):
+                raise ValueError(f"{state} row must sum to 1")  # End has no arrows, so its row of 0s is skipped
+        self._transition = trans
 
     @property
     def emit_probs(self) -> dict[str, dict[str, float]]:
+        """Return the emission probabilities."""
         return self._emission
 
     @emit_probs.setter
     def emit_probs(self, emit: dict[str, dict[str, float]]) -> None:
-        #for state, row in emit.items():  # check one row at a time
-        #    if state.startswith("D") or state in ("M0", f"M{self.L + 1}"):
-        #        raise ValueError(f"{state} is silent and must not have an emission row")
-        #    if set(row) != set(self.alphabet):  # all 20 letters present
-        #        raise ValueError(f"{state} needs a probability for every letter")
-        #    if not np.isclose(sum(row.values()), 1):
-        #        raise ValueError(f"{state} row must sum to 1")
-        #self._emission = emit
-        ...
+        """Validate and store emission probabilities for emitting states."""
+        
+        for state, row in emit.items():  # check one row at a time
+            if state.startswith("D") or state in ("M0", f"M{self.L + 1}"):
+                raise ValueError(f"{state} is silent and must not have an emission row")
+            if set(row) != set(self.alphabet):  # all 20 letters present
+                raise ValueError(f"{state} needs a probability for every letter")
+            if not np.isclose(sum(row.values()), 1):
+                raise ValueError(f"{state} row must sum to 1")
+        self._emission = emit
 
     def classify_columns(self) -> list[bool]:
         """Mark each MSA column as match (True) or insert (False). Decisions 1.
@@ -142,18 +156,24 @@ class ProfileHMM(HMM):
             [True, True, False, False, True]
         """
 
-        #seqs = list(self.msa.values())  # just the aligned strings, names not needed
-        #n_seqs = len(seqs)  # 4 for motif1, 5 for motif2
-        #n_cols = len(seqs[0])  # 5 for motif1, 6 for motif2
-        #if any(len(s) != n_cols for s in seqs):  # every row of an alignment must be the same length
-        #    raise ValueError("All aligned sequences must be the same length")
-        #is_match = []  # will hold True or False for each column
-        #for col in range(n_cols):  # look at one column at a time
-        #    n_gaps = sum(s[col] == "-" for s in seqs)  # count the gaps in this column
-        #    is_match.append(n_gaps < n_seqs / 2)  # match if fewer than half are gaps, decision 1
-        #return is_match  # [True, True, False, False, True] for motif1
-        ...
+        seqs = list(self.msa.values())  # just the aligned strings, names not needed
+        n_seqs = len(seqs)  # 4 for motif1, 5 for motif2
 
+        if not seqs:
+            raise ValueError("MSA must contain at least one sequence")
+        
+        n_cols = len(seqs[0])  # 5 for motif1, 6 for motif2
+
+        if any(len(s) != n_cols for s in seqs):
+            raise ValueError("All aligned sequences must be the same length")
+
+        is_match = []  # will hold True or False for each column
+
+        for col in range(n_cols):
+            n_gaps = sum(s[col] == "-" for s in seqs)
+            is_match.append(n_gaps < n_seqs / 2)
+
+        return is_match
 
     def build_states(self) -> list[str]:
         """List all 3L+3 state names in a fixed order. Decision 3.
@@ -166,12 +186,11 @@ class ProfileHMM(HMM):
             12
         """
 
-        #states = ["M0", "I0"]  # Begin is M0, and I0 lets letters come before the first match
-        #for k in range(1, self.L + 1):  # one group of three states per match column
-        #    states += [f"M{k}", f"I{k}", f"D{k}"]  # match, insert and delete for position k
-        #states.append(f"M{self.L + 1}")  # End is M{L+1}, which is M4 for motif1
-        #return states  # 3L + 3 names in a list, never glued into one string
-        ...
+        states = ["M0", "I0"]  # Begin is M0, and I0 lets letters come before the first match
+        for k in range(1, self.L + 1):  # one group of three states per match column
+            states += [f"M{k}", f"I{k}", f"D{k}"]  # match, insert and delete for position k
+        states.append(f"M{self.L + 1}")  # End is M{L+1}, which is M4 for motif1
+        return states  # 3L + 3 names in a list, never glued into one string
 
     def allowed_transitions(self) -> dict[str, list[str]]:
         """For each state, the states it is allowed to move to. Decision 4.
@@ -184,17 +203,16 @@ class ProfileHMM(HMM):
             ['D3', 'M3', 'I2']
         """
 
-        #allowed = {}  # will hold from_state -> list of to_states
-        #for k in range(0, self.L + 1):  # positions 0 to L, position 0 is Begin and I0
-        #    nxt = f"M{k + 1}"  # the next match state, which is End when k == L
-        #    to_D = [f"D{k + 1}"] if k < self.L else []  # there is no D{L+1}
-        #    allowed[f"M{k}"] = [nxt, f"I{k}"] + to_D  # M0 is Begin, so Begin goes to M1, I0, D1
-        #    allowed[f"I{k}"] = [f"I{k}", nxt] + to_D  # an insert state can loop on itself
-        #    if k >= 1:  # there is no D0
-        #        allowed[f"D{k}"] = to_D + [nxt, f"I{k}"]  # D2 goes to D3, M3, I2
-        #allowed[f"M{self.L + 1}"] = []  # End has no arrows out
-        #return allowed
-        ...
+        allowed = {}  # will hold from_state -> list of to_states
+        for k in range(0, self.L + 1):  # positions 0 to L, position 0 is Begin and I0
+            nxt = f"M{k + 1}"  # the next match state, which is End when k == L
+            to_D = [f"D{k + 1}"] if k < self.L else []  # there is no D{L+1}
+            allowed[f"M{k}"] = [nxt, f"I{k}"] + to_D  # M0 is Begin, so Begin goes to M1, I0, D1
+            allowed[f"I{k}"] = [f"I{k}", nxt] + to_D  # an insert state can loop on itself
+            if k >= 1:  # there is no D0
+                allowed[f"D{k}"] = to_D + [nxt, f"I{k}"]  # D2 goes to D3, M3, I2
+        allowed[f"M{self.L + 1}"] = []  # End has no arrows out
+        return allowed
 
     def label_paths(self) -> dict[str, list[tuple[str, str | None]]]:
         """Turn each aligned sequence into its state path (Phase 1 by hand).
