@@ -21,8 +21,10 @@ Decisions Log
 1. Tie rule for exactly 50% gaps	
 Follow the instructions (at least half gaps means insert), and note in the README that the tie never comes up in our data
 
+
 2. Which insert state an insert column belongs to	
 An insert column goes to the insert state of the match column just before it. In motif1, cols 3–4 follow M2, so they're I2. An insert column before the first match column would be I0. One after the last match column would be I_L. Neither happens in our data, but the code should handle both.
+
 
 3. State list and state names	
 Use 3L+3 states, per Durbin p.152. The instructions say 3L+2, but their own list of states adds up to 3L+3.
@@ -30,6 +32,7 @@ Begin is named "M0" and End is named "M{L+1}", which is the naming Durbin and th
 Include I0. The instructions' example data structure leaves I0 out of the state list but then uses it in the transitions, so leaving it out would be a bug.
 Keep the states in a list, like ["M0", "I0", "M1", "D1", "I1", …] and never glue them into one string.
 For motif1 that's 12 states, and for motif2 it's 21.
+
 
 4. Which arrows are allowed	
 Following the instructions, each state has at most three arrows leaving it.
@@ -45,6 +48,7 @@ At the last position (i = L) there's no M_{L+1} except End, and no D_{L+1}, so:
 - D_L goes to End or I_L
 Use exactly this set. That includes D→I and I→D, which the dashboard diagram leaves out. Durbin Fig 5.7 counts D→I, and the instructions list both, so the dashboard is the odd one out. Every arrow not in this table is forbidden.
 
+
 5. Emission pseudocount for match states	
 Use the instructions' formula with b = 1: e_M(a) = (count + 1) / (total + 20)
 The alphabet is the 20 standard amino acids, ACDEFGHIKLMNPQRSTVWY.
@@ -54,11 +58,13 @@ Worked example for M1, which saw V 3 times and I once (4 letters in total):
 - Each of the other 18 letters gives 1/24 ≈ 0.042
 The tutorial's default of 1e-100 is so small it might as well be zero. Then any unseen letter at a match position would make a sequence almost impossible. b = 1 is what Durbin uses (Laplace's rule, p.106 and p.115).
 
-6. Emissions for insert states (background)	
-The instructions say insert states share a background distribution. The question is which one.
-We chose uniform. There are two reasons.
-Recommendation: (a), uniform. There are three reasons:
-- We have only 4–5 sequences, so the counted frequencies would be noisy.
+
+6. Emissions for insert states (background)
+The instructions say insert states share a background distribution, but not which one. There are two options.
+- Uniform, 1/20 for every letter
+- Letter frequencies counted from the training sequences
+We chose uniform and there are two reasons:
+- We have only 4-5 sequences, so the coutned frequencies would be noisy.
 - If the null model in decision 10 also uses uniform 1/20, an inserted letter scores exactly 0 in log-odds. The model then neither rewards nor penalises the actual letters in an insertion, only the insertion itself through its transitions. Durbin p.106 makes this point.
 The A and D that seq4 put into I2 won't affect I2's emissions. They still count toward I2's transitions.
 
@@ -73,6 +79,7 @@ The instructions say all probabilities should be "non-zero".
 - Durbin p.68 notes that zero transitions stay zero
 The 0s for forbidden arrows do cause one practical problem: log(0) in Viterbi. 
 - That's part of decisions 8 and 9.
+
 
 8. How we use the base class, given the no-modification rule
 The instructions pull in two directions. The goals say to adapt the base methods (forward, viterbi, etc). The integration section says inherited methods must be used without modification to their internal logic. We know the base methods can't run a profile HMM as they are. They have no silent states, no End, and only single-character state names.
@@ -101,20 +108,24 @@ We use `np.logaddexp` for the sums in Forward, the same tool as in our forward_b
 Forbidden arrows become `−inf` instead of raising log(0) warnings
 Durbin p.78 notes that scaling doesn't work well when there are many silent states, which is one more reason to use logs
 
+
 10. Scoring: log-odds against a null model	
 The main score is log-odds: log P(x | model) − log P(x | null). P(x | model) comes from our `profile_forward()`, which sums over all paths
 The null model is uniform: every letter has probability 1/20, so log P(x | null) = length × log(1/20)
 We also report the Viterbi path and its log-odds, because the instructions ask for both
 Durbin p.112 shows log-odds separates family members from non-members much better than raw likelihood
 
+
 11. Threshold for calling a sequence positive or negative, set without looking at the test results	
 A sequence is called positive if its log-odds is above 0, meaning the model explains it better than random letters do. Otherwise it's negative
 We fixed this before running anything. If we picked it after seeing the test scores, we'd be tuning on the test set, and the result wouldn't count as evidence
 Whatever comes out, we report it, including any misses
 
+
 12. Which model the test file is for	
 The positives (VGQDH, VGEDH, IALDN) are 5 letters long and look like motif1 (V/I first, a G/A/E second, N/H/D last). So the main evaluation is all 6 test sequences against the motif1 model
 We also build and export the motif2 model. As a sanity check in the demo, we score the same 6 sequences against it and expect the motif1 positives to score lower there
+
 
 13. Baum-Welch:  defer 
 ```
