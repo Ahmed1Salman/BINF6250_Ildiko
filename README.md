@@ -207,7 +207,7 @@ class ProfileHMM(HMM):
         emit_counts, trans_counts = self.count_paths()  # the Phase 1 count tables
         init = {s: 0.0 for s in self.hidden_states}  # every state starts at 0
         init["M0"] = 1.0  # every path starts at Begin
-        self.init_probs = init  # CHANGED: assigned once, so the setter sees a dict that sums to 1
+        self.init_probs = init  # assigned once, so the setter sees a dict that sums to 1
         self.emit_probs = self.estimate_emissions(emit_counts)  # decisions 5 and 6
         self.trans_probs = self.estimate_transitions(trans_counts)  # decision 7
         ...
