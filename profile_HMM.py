@@ -315,7 +315,6 @@ class ProfileHMM(HMM):
             for t in targets:  # pseudocount only on allowed arrows
                 trans[state][t] = (counts.get(t, 0) + alpha) / total  # M1 to M2 is 4/7
         return trans
-        ...
 
     def profile_forward(self, sequence: str) -> tuple[float, dict]:  #****CORE OF PROJECT*****
         """Log P(sequence | model), summed over all paths, D states at the same
@@ -415,7 +414,7 @@ class ProfileHMM(HMM):
 
 
     def classify(self, sequence: str, threshold: float = 0.0) -> bool:
-        """True if log_odds(sequence) > threshold. Decision 11."""
+        """True if forward_log_odds(sequence) > threshold. Decision 11."""
 
         return self.forward_log_odds(sequence) > threshold  # True means positive, threshold fixed at 0 before testing
 
