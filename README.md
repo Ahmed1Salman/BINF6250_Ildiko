@@ -573,8 +573,165 @@ test = read_msa("phmm_test_sequences.fasta")  # 3 positives and 3 negatives, all
 ```
 
 # Results
+This section showcases what our tests do and their results. The actual tests are in the notebook.
 
+Test read_msa():
+```
+# Checks the number of sequences in each file. The number of sequences is known beforehand, and the reading of fasta files is tested here.
+# Check specific sequence names and values, including gaps. Checks that the data was read correctly, as it is written in the fasta file.
+# Checks sequence lengths. Checks the length of each sequence to match the known number in the file.
 
+Result: Test 1 passed: FASTA files parsed correctly.
+```
+Test 2: Column classification and profile length (Decision 1)
+```
+# Check column classification for both motifs
+# Check profile lengths
+# Test the 50% gap rule using a synthetic MSA
+# Verify that exactly 50% gaps results in an insertion column
+
+Result: Test 2 passed: Column classification and profile lengths are correct.
+```
+Test 3: State construction (Decision 3)
+```
+# Verify the expected number of states for both models
+# Check the complete state list for motif1
+# Verify that multi-character state names are stored as lists
+
+Result: Test 3 passed: Hidden states are constructed correctly.
+```
+Test 4: Allowed transitions (Decision 4)
+```
+# Check transitions from Begin
+# Check transitions from match, insertion and deletion states
+# Check transitions at the final profile position
+# Verify that End has no outgoing transitions
+# Check a forbidden transition
+
+Result: Test 4 passed: Allowed transitions are correct.
+```
+Test 5: Labelled state paths (Decision 2)
+```
+# Check a sequence containing only match states
+# Check a sequence containing a deletion
+# Check a sequence containing consecutive insertions
+
+Result: Test 5 passed: Labelled state paths are correct.
+```
+Test 6: Emission and transition counts (Phase 1 count tables)
+```
+# Check match state emission counts
+# Check insertion state emission counts
+# Verify that deletion states have no emission counts
+# Check transition counts
+
+Result: Test 6 passed: Emission and transition counts are correct.
+```
+Test 7: Emission probability estimation (Decisions 5 and 6)
+```
+# Check match state emission probabilities with pseudocounts
+# Check the probability of an unobserved amino acid
+# Verify uniform insertion emission probabilities
+# Verify that silent states have no emission distributions
+# Verify emission probability normalization for both models
+
+Result: Test 7 passed: Emission probabilities are correct.
+```
+Test 8: Transition probability estimation (Decision 7)
+```
+# Check hand-calculated transition probabilities from M1
+# Check transition probabilities from a deletion state
+# Verify normalization and forbidden transitions for both models
+
+Result: Test 8 passed: Transition probabilities are correct.
+```
+Test 9: Replaced setters (Decision 8)
+```
+# Verify initial probabilities for both models
+# Verify that the hidden_states setter rejects a string
+# Verify that the init_probs setter rejects missing states
+# Verify that the trans_probs setter rejects forbidden transitions
+# Verify that the emit_probs setter rejects emissions from silent states
+
+Result: Test 9 passed: Replaced setters work correctly.
+```
+Test 10: Profile Forward and Viterbi algorithms (Decisions 8 and 9)
+```
+# Calculate the Forward and Viterbi log probabilities
+# Verify the expected match-only Viterbi path
+# Manually calculate the probability of the match-only path
+# Compare the expected log probability with Viterbi
+# Verify that Forward includes at least the probability of the best path
+# Verify that both log probabilities are finite
+
+Result: Forward log probability: -8.213050812934341
+        Viterbi log probability: -8.490569916295795
+        Viterbi path: ['M0', 'M1', 'M2', 'M3', 'M4']
+        Test 10 passed: Forward and Viterbi checks passed.
+```
+Test 11: Consecutive silent deletion states
+```
+# Build a simple model with four match positions
+# Score a sequence missing two consecutive match positions
+# Verify the expected path containing consecutive deletions
+# Verify that deletion states do not consume residues
+# Verify that both algorithms return finite log probabilities
+
+Result: Viterbi path: M0 -> M1 -> D2 -> D3 -> M4 -> M5
+        Test 11 passed: Consecutive silent deletion states are handled correctly.
+```
+Test 12: Export model parameters
+```
+params1 = phmm1.export_json()
+params2 = phmm2.export_json()
+# Verify that all three parameter dictionaries were exported
+# Save parameters for both models
+
+Result: motif1 parameters exported successfully.
+        motif2 parameters exported successfully.
+NOTE: The exact parameters are in the motif1_parameters.json and motif2_parameters.json files in this directory
+```
+Test 13: Score test sequences against motif1 (Decisions 10 and 11)
+```
+For each sequence:
+    # Calculate Forward and Viterbi log-odds scores
+    # Determine expected and predicted classifications
+# Display results as a table
+# Calculate classification accuracy
+
+Result: Classification accuracy: 50.00%
+NOTE: Result shows a table for each sequence classified. Our model predicts a negative result for all 6 sequences, while there should be 3 positive and 3 negative.
+```
+Test 14: Explore alternative classification thresholds
+```
+# Define alternative thresholds, in this case: [0.0, -0.5, -1.0, -1.5, -2.0, -2.5]
+# Repeat the same test as the test before, and report the accuracy for each threshold
+
+Result: for each alternative threshold, the accuracy was, in order: [0.50, 0.50, 0.83, 1.00, 1.00, 0.67]
+```
+Test 15: Sanity check: Score test sequences against motif2 (Decision 12)
+```
+For each sequence: 
+    # Calculate Forward and Viterbi log-odds scores
+# Display motif2 results
+# Compare Forward log-odds scores between the two models
+
+Result: Please view the result in the notebook, as it is shown in easily viewable tables. Summary: accuracy still 50%, but this time the classifications are not all negative
+```
+Test 16: Interpret a Viterbi path for motif1
+```
+# Count each type of state, excluding Begin and End
+# Verify that emitting states account for every residue
+# Verify that every profile position is matched or deleted
+
+Result: Sequence: VGQDH
+        Viterbi path: M0 -> M1 -> M2 -> I2 -> I2 -> M3 -> M4
+        Viterbi log probability: -16.7201
+        Viterbi log-odds: -1.7414
+        Match states: 3
+        Insertion states: 2
+        Deletion states: 0
+```
 # Successes
 
 
