@@ -513,10 +513,18 @@ class ProfileHMM(HMM):
         return best_log, path[::-1]  # flip so it reads Begin to End, as a list of names
         ...
 
-    def log_odds(self, sequence: str) -> float:
+    def forward_log_odds(self, sequence: str) -> float:
         """profile_forward log prob minus uniform null, len(sequence) * log(1/20). Decision 10."""
 
         log_p, _ = self.profile_forward(sequence)  # log P(sequence | model), the lattice is not needed here
+        log_null = len(sequence) * np.log(1 / len(self.alphabet))  # uniform null, 1/20 per letter
+        return log_p - log_null  # above 0 means the model explains it better than random letters
+        ...
+
+    def viterbi_log_odds(self, sequence: str) -> float:
+        """profile_viterbi log prob minus uniform null, len(sequence) * log(1/20). Decision 10."""
+
+        log_p, _ = self.profile_viterbi(sequence)  # log P(sequence | model), the lattice is not needed here
         log_null = len(sequence) * np.log(1 / len(self.alphabet))  # uniform null, 1/20 per letter
         return log_p - log_null  # above 0 means the model explains it better than random letters
         ...
