@@ -532,7 +532,7 @@ class ProfileHMM(HMM):
     def classify(self, sequence: str, threshold: float = 0.0) -> bool:
         """True if log_odds(sequence) > threshold. Decision 11."""
 
-        return self.log_odds(sequence) > threshold  # True means positive, threshold fixed at 0 before testing
+        return self.forward_log_odds(sequence) > threshold  # True means positive, threshold fixed at 0 before testing
         ...
 
     def export_json(self, precision: int = 3) -> dict[str, str]:
